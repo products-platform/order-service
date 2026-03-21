@@ -1,7 +1,5 @@
 spring:
   application:
     name: order-service
-  main:
-    banner-mode: off
-  profiles:
-    active: dev
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL}"
