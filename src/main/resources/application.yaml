@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: order-service
+  main:
+    banner-mode: off
+  profiles:
+    active: dev
