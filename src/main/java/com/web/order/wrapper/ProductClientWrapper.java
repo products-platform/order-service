@@ -1,6 +1,8 @@
 package com.web.order.wrapper;
 
 import com.product.dtos.ProductResponse;
+import com.product.dtos.order.ProductRequestItem;
+import com.product.dtos.product.ProductResponseDTO;
 import com.web.order.client.ProductClient;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +18,11 @@ import java.util.Set;
 public class ProductClientWrapper {
 
     private final ProductClient productClient;
+
+    @CircuitBreaker(name = "productService", fallbackMethod = "productFallback")
+    public List<ProductResponseDTO> getProducts(List<ProductRequestItem> items) {
+        return productClient.getProducts(items);
+    }
 
     //@Retry(name = "productService")
     @CircuitBreaker(name = "productService", fallbackMethod = "productFallback")

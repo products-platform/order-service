@@ -1,3 +1,45 @@
+
+--================Oracle Queries==========
+CREATE TABLE orders (
+    order_id        NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    customer_id     NUMBER NOT NULL,
+    address_id      NUMBER, -- reference to customer address
+    total_amount    NUMBER(10,2),
+    status          VARCHAR2(50),
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE order_addresses (
+    order_address_id    NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id            NUMBER NOT NULL,
+    address_line        VARCHAR2(255),
+    city                VARCHAR2(100),
+    state               VARCHAR2(100),
+    pincode             VARCHAR2(20),
+    country             VARCHAR2(100),
+    CONSTRAINT fk_order_address
+        FOREIGN KEY (order_id)
+        REFERENCES orders(order_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE order_items (
+    order_item_id   NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id        NUMBER NOT NULL,
+    product_id      NUMBER NOT NULL,
+    variant_id      NUMBER NOT NULL,
+    product_name    VARCHAR2(255),
+    variant_name    VARCHAR2(255),
+    price           NUMBER(10,2),
+    quantity        NUMBER,
+    total_price     NUMBER(10,2),
+    CONSTRAINT fk_order_items
+        FOREIGN KEY (order_id)
+        REFERENCES orders(order_id)
+        ON DELETE CASCADE
+);
+
+--==========================================
 CREATE TABLE order_product
 (
     id             BIGSERIAL PRIMARY KEY,

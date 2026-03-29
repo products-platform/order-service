@@ -4,46 +4,46 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-@Entity
-@Table(
-        name = "order_items",
-        indexes = {
-                @Index(name = "idx_order_items_order_id", columnList = "order_id"),
-                @Index(name = "idx_order_items_product_id", columnList = "product_id")
-        }
-)
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Entity
+@Table(name = "orders")
 public class OrderItem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(name = "product_id", nullable = false)
-    private Long productId;
-
-    @Column(name = "product_name", nullable = false, length = 200)
-    private String productName;
-
-    @Column(nullable = false, precision = 19, scale = 2)
-    private BigDecimal price;
+    private Long orderId;
 
     @Column(nullable = false)
-    private Integer quantity;
+    private Long customerId;
 
-    @Column(name = "line_total", nullable = false, precision = 19, scale = 2)
-    private BigDecimal lineTotal;
+    // reference to customer address
+    private Long addressId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "order_id",
-            nullable = false,
-            foreignKey = @ForeignKey(name = "fk_order_items_order")
-    )
-    private OrderProduct order;
+    private BigDecimal totalAmount;
+
+    private String status;
+
+    private LocalDateTime createdAt = LocalDateTime.now();
+
+    // ✅ One order → many items
+    @OneToMany(mappedBy = "order",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true)
+    private List<OrderProduct> items = new ArrayList<>();
+
+    // ✅ One order → one address snapshot
+    @OneToOne(mappedBy = "order",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true)
+    private OrderAddress orderAddress;
+
+    // getters & setters
 }

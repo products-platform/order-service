@@ -1,6 +1,7 @@
 package com.web.order.wrapper;
 
 import com.product.dtos.CustomerResponse;
+import com.product.dtos.customer.CustomerOrderResponse;
 import com.web.order.client.CustomerClient;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
@@ -17,8 +18,8 @@ public class CustomerClientWrapper {
     private final CustomerClient customerClient;
 
     @CircuitBreaker(name = "customerService", fallbackMethod = "customerFallback")
-    public CustomerResponse getCustomerById(Long userId) {
-        return customerClient.getCustomerById(userId);
+    public CustomerOrderResponse getCustomerById(Long userId, Long addressId) {
+        return customerClient.getCustomerById(userId,addressId);
     }
 
     public CustomerResponse customerFallback(List<Long> ids, Throwable ex) {

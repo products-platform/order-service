@@ -1,23 +1,12 @@
 package com.web.order.models;
 
-import com.product.enums.OrderStatus;
 import jakarta.persistence.*;
-        import lombok.*;
+import lombok.*;
 
-        import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import java.math.BigDecimal;
 
 @Entity
-@Table(
-        name = "order_product",
-        indexes = {
-                @Index(name = "idx_orders_user_id", columnList = "user_id"),
-                @Index(name = "idx_orders_status", columnList = "status"),
-                @Index(name = "idx_orders_created_at", columnList = "created_at")
-        }
-)
+@Table(name = "order_product")
 @Getter
 @Setter
 @Builder
@@ -27,46 +16,24 @@ public class OrderProduct {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Long orderItemId;
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    @Column(nullable = false)
+    private Long productId;
 
-    @Column(name = "customer_email", nullable = false, length = 150)
-    private String customerEmail;
+    @Column(nullable = false)
+    private Long variantId;
 
-    @Column(name = "total_amount", nullable = false, precision = 19, scale = 2)
-    private BigDecimal totalAmount;
+    // snapshot fields
+    private String productName;
+    private String variantName;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
-    private OrderStatus status;
+    private BigDecimal price;
+    private Integer quantity;
+    private BigDecimal totalPrice;
 
-    @Version
-    private Integer version;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at")
-    private Instant updatedAt;
-
-    @Builder.Default
-    @OneToMany(
-            mappedBy = "order",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true
-    )
-    private List<OrderItem> items = new ArrayList<>();
-
-    @PrePersist
-    public void onCreate() {
-        this.createdAt = Instant.now();
-        this.updatedAt = Instant.now();
-    }
-
-    @PreUpdate
-    public void onUpdate() {
-        this.updatedAt = Instant.now();
-    }
+    // ✅ Many items → one order
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id", nullable = false)
+    private OrderItem order;
 }

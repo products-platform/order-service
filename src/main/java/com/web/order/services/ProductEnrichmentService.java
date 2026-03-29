@@ -1,7 +1,9 @@
 package com.web.order.services;
 
-import com.product.dtos.OrderItemRequest;
 import com.product.dtos.ProductResponse;
+import com.product.dtos.order.OrderItemRequest;
+import com.product.dtos.order.ProductRequestItem;
+import com.product.dtos.product.ProductResponseDTO;
 import com.web.order.models.OrderItem;
 import com.web.order.wrapper.ProductClientWrapper;
 import lombok.RequiredArgsConstructor;
@@ -36,10 +38,14 @@ public class ProductEnrichmentService {
                 .collect(Collectors.toSet());
     }
 
-    public Set<Long> getProductIdFromEntity(List<OrderItem> items) {
+    /*public Set<Long> getProductIdFromEntity(List<OrderItem> items) {
         return items
                 .stream()
                 .map(OrderItem::getProductId)
                 .collect(Collectors.toSet());
+    }*/
+
+    public List<ProductResponseDTO> getProducts(List<ProductRequestItem> productRequests) {
+        return productClientWrapper.getProducts(productRequests);
     }
 }

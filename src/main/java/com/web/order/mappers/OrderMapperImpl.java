@@ -1,6 +1,9 @@
 package com.web.order.mappers;
 
 import com.product.dtos.*;
+import com.product.dtos.order.OrderItemRequest;
+import com.product.dtos.order.OrderItemResponse;
+import com.product.dtos.order.OrderResponse;
 import com.web.order.models.OrderItem;
 import com.web.order.models.OrderProduct;
 import org.springframework.stereotype.Component;
@@ -82,16 +85,17 @@ public class OrderMapperImpl implements OrderMapper {
             ProductResponse product,
             OrderProduct order) {
 
-        BigDecimal itemTotal =
+       /* BigDecimal itemTotal =
                 product.price()
-                        .multiply(BigDecimal.valueOf(requestItem.quantity()));
+                        .multiply(BigDecimal.valueOf(requestItem.quantity()));*/
 
         OrderItem orderItem = new OrderItem();
         orderItem.setProductId(product.id());
         orderItem.setProductName(product.name());
-        orderItem.setPrice(product.price());
+        //orderItem.setPrice(product.price());
         orderItem.setQuantity(requestItem.quantity());
-        orderItem.setLineTotal(itemTotal);
+        //orderItem.setLineTotal(itemTotal);
+        orderItem.setLineTotal(new BigDecimal(11111));
         orderItem.setOrder(order);
 
         return orderItem;

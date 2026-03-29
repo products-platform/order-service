@@ -1,6 +1,8 @@
 package com.web.order.mappers;
 
 import com.product.dtos.*;
+import com.product.dtos.order.OrderItemRequest;
+import com.product.dtos.order.OrderResponse;
 import com.web.order.models.OrderItem;
 import com.web.order.models.OrderProduct;
 
