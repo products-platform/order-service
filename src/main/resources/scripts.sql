@@ -23,7 +23,7 @@ CREATE TABLE order_addresses (
         ON DELETE CASCADE
 );
 
-CREATE TABLE order_items (
+CREATE TABLE order_products (
     order_item_id   NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     order_id        NUMBER NOT NULL,
     product_id      NUMBER NOT NULL,
@@ -33,7 +33,7 @@ CREATE TABLE order_items (
     price           NUMBER(10,2),
     quantity        NUMBER,
     total_price     NUMBER(10,2),
-    CONSTRAINT fk_order_items
+    CONSTRAINT fk_order_products
         FOREIGN KEY (order_id)
         REFERENCES orders(order_id)
         ON DELETE CASCADE

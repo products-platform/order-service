@@ -1,26 +1,34 @@
 package com.web.order.mappers;
 
-import com.product.dtos.*;
+import com.product.dtos.InventoryRequest;
+import com.product.dtos.customer.CustomerOrderResponse;
+import com.product.dtos.order.CreateOrderRequest;
 import com.product.dtos.order.OrderItemRequest;
 import com.product.dtos.order.OrderResponse;
+import com.product.dtos.product.ProductResponseDTO;
+import com.web.order.models.OrderAddress;
 import com.web.order.models.OrderItem;
 import com.web.order.models.OrderProduct;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 public interface OrderMapper {
-    List<OrderResponse> toResponseList(List<OrderProduct> allOrders);
 
-    OrderResponse toResponse(OrderProduct allOrders);
+    OrderItem toOrder(CreateOrderRequest request, CustomerOrderResponse customer);
 
-    OrderDetailsResponse getOrderDetailsResponse(
-            OrderProduct orderProduct,
-            CustomerResponse customer,
-            List<OrderDetailItemResponse> itemDetails,
-            PaymentResponse payment);
+    List<OrderProduct> toOrderProducts(
+            List<OrderItemRequest> items,
+            Map<String, ProductResponseDTO> productMap,
+            OrderItem order
+    );
 
-    OrderItem buildOrderItem(
-            OrderItemRequest requestItem,
-            ProductResponse product,
-            OrderProduct order);
+    OrderAddress toOrderAddress(CustomerOrderResponse customer, OrderItem order);
+
+    BigDecimal calculateTotal(List<OrderProduct> items);
+
+    OrderResponse toResponse(OrderItem order);
+
+    List<InventoryRequest> toInventoryRequests(List<OrderItemRequest> items);
 }

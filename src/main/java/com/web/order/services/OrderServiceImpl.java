@@ -1,21 +1,19 @@
 package com.web.order.services;
 
-import com.product.dtos.*;
+import com.product.dtos.InventoryRequest;
 import com.product.dtos.customer.CustomerOrderResponse;
 import com.product.dtos.order.CreateOrderRequest;
-import com.product.dtos.order.OrderItemRequest;
 import com.product.dtos.order.OrderResponse;
 import com.product.dtos.order.ProductRequestItem;
 import com.product.dtos.product.ProductResponseDTO;
-import com.product.enums.OrderStatus;
+import com.web.order.client.InventoryClient;
 import com.web.order.mappers.OrderMapper;
 import com.web.order.models.OrderAddress;
 import com.web.order.models.OrderItem;
 import com.web.order.models.OrderProduct;
 import com.web.order.repos.OrderItemRepository;
-import com.web.order.repos.OrderProductRepository;
 import com.web.order.wrapper.CustomerClientWrapper;
-import com.web.order.wrapper.PaymentClientWrapper;
+import com.web.order.wrapper.InventoryClientWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -23,10 +21,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -36,13 +34,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class OrderServiceImpl implements OrderService {
 
-    private final OrderProductRepository orderProductRepository;
     private final CustomerClientWrapper customerClientWrapper;
-    private final PaymentClientWrapper paymentClientWrapper;
     private final ApplicationEventPublisher eventPublisher;
     private final OrderMapper orderMapper;
     private final ProductEnrichmentService productEnrichmentService;
     private final OrderItemRepository orderItemRepository;
+    private final InventoryClientWrapper inventoryClientWrapper;
 
     private static final DateTimeFormatter FORMATTER =
             DateTimeFormatter.ofPattern("dd-MM-yyyy")
@@ -53,97 +50,129 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse createNewOrder(CreateOrderRequest request) {
         log.info("Creating new order for userId={}, itemsCount={}",
                 request.customerId(), request.items().size());
-        // ✅ 1. Fetch customer
-        CustomerOrderResponse customerOrderResponse =
-                customerClientWrapper.getCustomerById(request.customerId(),request.addressId());
 
-        // ✅ 2. Validate + prepare batch request
-        Set<String> unique = new HashSet<>();
-        List<ProductRequestItem> productRequests = new ArrayList<>();
+        // 1. Fetch customer
+        CustomerOrderResponse customer =
+                customerClientWrapper.getCustomerById(request.customerId(), request.addressId());
 
-        for (OrderItemRequest item : request.items()) {
-            if (item.quantity() <= 0) {
-                throw new RuntimeException("Invalid quantity");
-            }
-            String key = item.productId() + "-" + item.variantId();
-            if (!unique.add(key)) {
-                throw new RuntimeException("Duplicate product variant");
-            }
-            productRequests.add(
-                    new ProductRequestItem(item.productId(), item.variantId())
-            );
-        }
+        // 2. Validate + prepare batch request
+        List<ProductRequestItem> productRequests = request.items().stream()
+                .peek(item -> {
+                    if (item.quantity() <= 0) {
+                        throw new RuntimeException("Invalid quantity");
+                    }
+                })
+                .map(item -> new ProductRequestItem(item.productId(), item.variantId()))
+                .toList();
 
-        // ✅ 3. Fetch product details (batch)
-        List<ProductResponseDTO> response =
-                productEnrichmentService.getProducts(productRequests);
+        // 3. Fetch products
+        List<ProductResponseDTO> products =
+                productEnrichmentService.getProductsByProductAndVariant(productRequests);
 
-        Map<String, ProductResponseDTO> productMap = response.stream()
+        Map<String, ProductResponseDTO> productMap = products.stream()
                 .collect(Collectors.toMap(
                         p -> p.productId() + "-" + p.variantId(),
                         Function.identity()
                 ));
 
-        // ✅ 4. Create Order FIRST
-        OrderItem order = OrderItem.builder()
-                .customerId(request.customerId())
-                .addressId(customerOrderResponse.addressId())
-                .status("CREATED")
-                .createdAt(LocalDateTime.now())
-                .build();
+        // ✅ 4. Reserve Inventory (NEW)
+        List<InventoryRequest> inventoryRequests =
+                orderMapper.toInventoryRequests(request.items());
 
-        // ✅ 5. Create OrderItems
-        List<OrderProduct> orderItems = request.items().stream()
-                .map(item -> {
-                    String key = item.productId() + "-" + item.variantId();
-                    ProductResponseDTO product = productMap.get(key);
-                    if (product == null) {
-                        throw new RuntimeException("Product not found: " + key);
-                    }
-                    BigDecimal total = product.price().multiply(BigDecimal.valueOf(item.quantity()));
-                    return OrderProduct.builder()
-                            .productId(product.productId())
-                            .variantId(product.variantId())
-                            .productName(product.sku())
-                            .variantName(product.variantName())
-                            .price(product.price())
-                            .quantity(item.quantity())
-                            .totalPrice(total)
-                            .order(order) // 🔗 set relation
-                            .build();
-                })
-                .toList();
+        try {
+            inventoryClientWrapper.reserveStock(inventoryRequests);
+        } catch (Exception e) {
+            throw new RuntimeException("Inventory reservation failed", e);
+        }
 
-        // ✅ 6. Create Address Snapshot
-        OrderAddress orderAddress = OrderAddress.builder()
-                .addressLine(customerOrderResponse.addressLine1())
-                .city(customerOrderResponse.city())
-                .state(customerOrderResponse.state())
-                .pincode(customerOrderResponse.pincode())
-                .country(customerOrderResponse.country())
-                .order(order) // 🔗 relation
-                .build();
+        // 5. Create Order
+        OrderItem order = orderMapper.toOrder(request, customer);
 
-        // ✅ 7. Calculate total
-        BigDecimal totalAmount = orderItems.stream()
-                .map(OrderProduct::getTotalPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 6. Create OrderItems
+        List<OrderProduct> orderItems =
+                orderMapper.toOrderProducts(request.items(), productMap, order);
 
-        // ✅ 8. Attach everything to Order
+        // 7. Address
+        OrderAddress address =
+                orderMapper.toOrderAddress(customer, order);
+
+        // 8. Total
+        BigDecimal totalAmount = orderMapper.calculateTotal(orderItems);
+
+        // 9. Attach
         order.setItems(orderItems);
-        order.setOrderAddress(orderAddress);
+        order.setOrderAddress(address);
         order.setTotalAmount(totalAmount);
 
-        // ✅ 9. Save
+        try {
+            // 10. Save
+            OrderItem savedOrder = orderItemRepository.save(order);
+
+            // ✅ 11. Publish Event (Kafka) (NEW)
+            //orderEventPublisher.publishOrderCreated(savedOrder);
+
+            // 12. Return
+            return orderMapper.toResponse(savedOrder);
+
+        } catch (Exception e) {
+            // ❗ IMPORTANT: rollback inventory if DB fails
+            inventoryClientWrapper.releaseStock(inventoryRequests);
+            throw e;
+        }
+    }
+    /*public OrderResponse createNewOrder(CreateOrderRequest request) {
+        log.info("Creating new order for userId={}, itemsCount={}",
+                request.customerId(), request.items().size());
+
+        // 1. Fetch customer
+        CustomerOrderResponse customer =
+                customerClientWrapper.getCustomerById(request.customerId(), request.addressId());
+
+        // 2. Validate + prepare batch request
+        List<ProductRequestItem> productRequests = request.items().stream()
+                .peek(item -> {
+                    if (item.quantity() <= 0) {
+                        throw new RuntimeException("Invalid quantity");
+                    }
+                })
+                .map(item -> new ProductRequestItem(item.productId(), item.variantId()))
+                .toList();
+
+        // 3. Fetch products
+        List<ProductResponseDTO> products =
+                productEnrichmentService.getProductsByProductAndVariant(productRequests);
+
+        Map<String, ProductResponseDTO> productMap = products.stream()
+                .collect(Collectors.toMap(
+                        p -> p.productId() + "-" + p.variantId(),
+                        Function.identity()
+                ));
+
+        // 4. Create Order (via mapper)
+        OrderItem order = orderMapper.toOrder(request, customer);
+
+        // 5. Create OrderItems (via mapper)
+        List<OrderProduct> orderItems =
+                orderMapper.toOrderProducts(request.items(), productMap, order);
+
+        // 6. Create Address (via mapper)
+        OrderAddress address =
+                orderMapper.toOrderAddress(customer, order);
+
+        // 7. Calculate total
+        BigDecimal totalAmount = orderMapper.calculateTotal(orderItems);
+
+        // 8. Attach
+        order.setItems(orderItems);
+        order.setOrderAddress(address);
+        order.setTotalAmount(totalAmount);
+
+        // 9. Save
         OrderItem savedOrder = orderItemRepository.save(order);
 
-        // ✅ 10. Return response
-        return mapToResponse(savedOrder);
-    }
-
-    private OrderResponse mapToResponse(OrderItem savedOrder) {
-        return null;
-    }
+        // 10. Response
+        return orderMapper.toResponse(savedOrder);
+    }*/
 /*
     @Override
     @Transactional
@@ -207,195 +236,5 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.toResponse(order);
     }*/
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<OrderDetailsResponse> getAllOrderDetails(String status) {
 
-        log.info("Fetching orders with status={}", status);
-
-        OrderStatus orderStatus = OrderStatus.valueOf(status.toUpperCase());
-
-        List<OrderProduct> orders =
-                orderProductRepository.findByStatusWithItems(orderStatus);
-
-        log.info("Fetched {} orders with status={}", orders.size(), status);
-
-        return buildOrderDetailsResponse(orders);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<OrderDetailsResponse> getAllOrdersByUserId(Long userId) {
-
-        log.info("Fetching orders for userId={}", userId);
-
-        List<OrderProduct> orders = orderProductRepository.findByUserId(userId);
-
-        log.info("Found {} orders for userId={}", orders.size(), userId);
-
-        return buildOrderDetailsResponse(orders);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<OrderDetailsResponse> getAllOrderDetails() {
-
-        log.info("Fetching all orders");
-
-        List<OrderProduct> orders = orderProductRepository.findAll();
-
-        log.info("Total orders fetched: {}", orders.size());
-
-        return buildOrderDetailsResponse(orders);
-    }
-
-    private List<OrderDetailsResponse> buildOrderDetailsResponse(List<OrderProduct> orders) {
-
-        /*if (orders.isEmpty()) {
-            log.warn("No orders found for requested query");
-            return Collections.emptyList();
-        }
-
-        log.debug("Building order details response for {} orders", orders.size());
-
-        // Collect IDs
-        List<Long> userIds = orders.stream()
-                .map(OrderProduct::getUserId)
-                .distinct()
-                .toList();
-
-        List<Long> orderIds = orders.stream()
-                .map(OrderProduct::getId)
-                .toList();
-
-        Set<Long> productIds = orders.stream()
-                .flatMap(order -> order.getItems().stream())
-                .map(OrderItem::getProductId)
-                .collect(Collectors.toSet());
-
-        log.debug("Collected userIds={}, orderIds={}, productIds={}",
-                userIds.size(), orderIds.size(), productIds.size());
-
-        // Fetch customers
-        log.debug("Calling customer service for {} users", userIds.size());
-
-        List<CustomerResponse> allCustomers =
-                customerClientWrapper.getCustomersBulk(userIds);
-
-        Map<Long, CustomerResponse> customerMap = allCustomers.stream()
-                .collect(Collectors.toMap(CustomerResponse::userId, p -> p));
-
-        log.debug("Customer service returned {} records", customerMap.size());
-
-        // Fetch payments
-        log.debug("Calling payment service for {} orders", orderIds.size());
-
-        List<PaymentResponse> allPayments =
-                paymentClientWrapper.getPaymentsBulk(orderIds);
-
-        Map<Long, PaymentResponse> paymentMap = allPayments.stream()
-                .collect(Collectors.toMap(PaymentResponse::orderId, p -> p));
-
-        log.debug("Payment service returned {} records", paymentMap.size());
-
-        // Fetch products
-        Map<Long, ProductResponse> productMap =
-                productEnrichmentService.fetchProductMap(productIds);
-
-        log.debug("Product enrichment returned {} products", productMap.size());
-
-        // Build response
-        return orders.stream()
-                .map(order -> {
-
-                    CustomerResponse customer = customerMap.get(order.getUserId());
-
-                    PaymentResponse payment = paymentMap.getOrDefault(
-                            order.getId(),
-                            PaymentResponse.empty(order.getId())
-                    );
-
-                    List<OrderDetailItemResponse> itemDetails =
-                            mapToDetailItems(order.getItems(), productMap);
-
-                    log.debug("Mapped {} items for orderId={}",
-                            itemDetails.size(), order.getId());
-
-                    return orderMapper.getOrderDetailsResponse(
-                            order,
-                            customer,
-                            itemDetails,
-                            payment
-                    );
-                })
-                .toList();*/
-        return null;
-    }
-
-    @Override
-    public OrderDetailsResponse getOrderDetails(Long orderId) {
-
-        /*log.info("Fetching order details for orderId={}", orderId);
-
-        OrderProduct orderProduct =
-                orderProductRepository.findById(orderId)
-                        .orElseThrow(() -> {
-                            log.error("Order not found for orderId={}", orderId);
-                            return new RuntimeException("Order not found");
-                        });
-
-        log.debug("Order entity retrieved for orderId={}", orderId);
-
-        CustomerResponse customer =
-                customerClientWrapper.getCustomerById(orderProduct.getUserId());
-
-        log.debug("Customer fetched for userId={}", orderProduct.getUserId());
-
-        PaymentResponse payment =
-                paymentClientWrapper.getPaymentByOrderId(orderId);
-
-        log.debug("Payment fetched for orderId={}", orderId);
-
-        Set<Long> productIds =
-                productEnrichmentService.getProductIdFromEntity(orderProduct.getItems());
-
-        Map<Long, ProductResponse> productMap =
-                productEnrichmentService.fetchProductMap(productIds);
-
-        List<OrderDetailItemResponse> itemDetails =
-                mapToDetailItems(orderProduct.getItems(), productMap);
-
-        log.info("Order details successfully built for orderId={}", orderId);
-
-        return orderMapper.getOrderDetailsResponse(orderProduct, customer, itemDetails, payment);*/
-
-        return null;
-    }
-
-    private List<OrderDetailItemResponse> mapToDetailItems(
-            List<OrderItem> orderItems,
-            Map<Long, ProductResponse> productMap) {
-
-        /*log.debug("Mapping {} order items to response", orderItems.size());
-
-        return orderItems.stream()
-                .map(item -> {
-
-                    ProductResponse product =
-                            productMap.get(item.getProductId());
-
-                    if (product == null) {
-                        log.warn("Product details missing for productId={}", item.getProductId());
-                    }
-
-                    return new OrderDetailItemResponse(
-                            item.getProductId(),
-                            product != null ? product.name() : item.getProductName(),
-                            item.getPrice(),
-                            item.getQuantity()
-                    );
-                })
-                .toList();*/
-        return null;
-    }
 }

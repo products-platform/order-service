@@ -20,22 +20,22 @@ public class OrderPaymentListener {
     @KafkaListener(topics = "payment-success", groupId = "order-group")
     @Transactional
     public void handlePaymentSuccess(String paymentSuccessEventJson) {
-        System.out.println("OrderPaymentListener handlePaymentSuccess::"+paymentSuccessEventJson);
+        /*System.out.println("OrderPaymentListener handlePaymentSuccess::"+paymentSuccessEventJson);
         PaymentStatusEvent paymentStatusEvent = objectMapper.readValue(paymentSuccessEventJson, PaymentStatusEvent.class);
 
         OrderProduct order = orderProductRepository.findById(paymentStatusEvent.orderId()).orElseThrow();
 
-        order.setStatus(OrderStatus.CONFIRMED);
+        order.setStatus(OrderStatus.CONFIRMED);*/
     }
 
     @KafkaListener(topics = "payment-failed", groupId = "order-group")
     @Transactional
     public void handlePaymentFailed(String paymentFailedEventJson) {
-        System.out.println("OrderPaymentListener handlePaymentFailed::"+paymentFailedEventJson);
+       /* System.out.println("OrderPaymentListener handlePaymentFailed::"+paymentFailedEventJson);
         PaymentStatusEvent paymentStatusEvent = objectMapper.readValue(paymentFailedEventJson, PaymentStatusEvent.class);
 
         OrderProduct order = orderProductRepository.findById(paymentStatusEvent.orderId()).orElseThrow();
 
-        order.setStatus(OrderStatus.CANCELLED);
+        order.setStatus(OrderStatus.CANCELLED);*/
     }
 }

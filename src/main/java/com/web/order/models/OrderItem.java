@@ -1,10 +1,11 @@
 package com.web.order.models;
 
+import com.product.enums.OrderStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,9 +30,12 @@ public class OrderItem {
 
     private BigDecimal totalAmount;
 
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OrderStatus status;
 
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private Instant createdAt ;
+    //private Instant updatedAt ;
 
     // ✅ One order → many items
     @OneToMany(mappedBy = "order",
@@ -45,5 +49,12 @@ public class OrderItem {
             orphanRemoval = true)
     private OrderAddress orderAddress;
 
-    // getters & setters
+    @PrePersist
+    public void prePersist()
+    {
+        createdAt = Instant.now();
+        //updatedAt = Instant.now();
+
+    }
+
 }

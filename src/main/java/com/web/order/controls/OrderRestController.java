@@ -1,6 +1,5 @@
 package com.web.order.controls;
 
-import com.product.dtos.OrderDetailsResponse;
 import com.product.dtos.User;
 import com.product.dtos.order.CreateOrderRequest;
 import com.product.dtos.order.OrderResponse;
@@ -21,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @RestController
@@ -51,7 +49,6 @@ public class OrderRestController {
     @PostMapping
     public ResponseEntity<OrderResponse> createNewOrder(
             @Validated @RequestBody CreateOrderRequest request) {
-
         logger.info("Received request to create new order: {}", request);
 
         OrderResponse response = orderService.createNewOrder(request);
@@ -59,91 +56,6 @@ public class OrderRestController {
         logger.info("Order created successfully with id: {}", response.orderId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @Operation(
-            summary = "Fetch all orders",
-            description = "Retrieve complete details of all orders."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Orders fetched successfully",
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = OrderDetailsResponse.class)))
-    })
-    @GetMapping("/allOrders")
-    public ResponseEntity<List<OrderDetailsResponse>> getAllOrdersFull() {
-
-        logger.info("Fetching all order details");
-
-        List<OrderDetailsResponse> response = orderService.getAllOrderDetails();
-
-        logger.info("Total orders fetched: {}", response.size());
-
-        return ResponseEntity.ok(response);
-    }
-
-    @Operation(
-            summary = "Fetch orders by status",
-            description = "Retrieve orders filtered by order status."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Orders fetched successfully")
-    })
-    @GetMapping("/allOrders/{status}")
-    public ResponseEntity<List<OrderDetailsResponse>> getAllOrdersByStatus(
-            @PathVariable("status") String orderStatus) {
-
-        logger.info("Fetching orders with status: {}", orderStatus);
-
-        List<OrderDetailsResponse> response = orderService.getAllOrderDetails(orderStatus);
-
-        logger.info("Orders found with status {} : {}", orderStatus, response.size());
-
-        return ResponseEntity.ok(response);
-    }
-
-    @Operation(
-            summary = "Fetch orders by userId",
-            description = "Retrieve all orders placed by a specific user."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Orders fetched successfully")
-    })
-    @GetMapping("/allOrders/user/{userId}")
-    public ResponseEntity<List<OrderDetailsResponse>> getAllOrdersByUserId(
-            @PathVariable Long userId) {
-
-        logger.info("Fetching orders for userId: {}", userId);
-
-        List<OrderDetailsResponse> response = orderService.getAllOrdersByUserId(userId);
-
-        logger.info("Total orders fetched for user {} : {}", userId, response.size());
-
-        return ResponseEntity.ok(response);
-    }
-
-    @Operation(
-            summary = "Get order details",
-            description = "Retrieve full details of an order by order ID."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Order details fetched successfully",
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = OrderDetailsResponse.class))),
-            @ApiResponse(responseCode = "404", description = "Order not found")
-    })
-    @GetMapping("/{id}")
-    public OrderDetailsResponse getOrderDetails(@PathVariable Long id) {
-
-        logger.info("Fetching order details for id: {}", id);
-
-        myService.test();
-
-        OrderDetailsResponse response = orderService.getOrderDetails(id);
-
-        logger.info("Order details retrieved successfully for id: {}", id);
-
-        return response;
     }
 
     @Operation(

@@ -1,6 +1,5 @@
 package com.web.order.wrapper;
 
-import com.product.dtos.ProductResponse;
 import com.product.dtos.order.ProductRequestItem;
 import com.product.dtos.product.ProductResponseDTO;
 import com.web.order.client.ProductClient;
@@ -10,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -20,21 +18,19 @@ public class ProductClientWrapper {
     private final ProductClient productClient;
 
     @CircuitBreaker(name = "productService", fallbackMethod = "productFallback")
-    public List<ProductResponseDTO> getProducts(List<ProductRequestItem> items) {
-        return productClient.getProducts(items);
+    public List<ProductResponseDTO> getProductsByProductAndVariant(List<ProductRequestItem> items) {
+        return productClient.getProductsByProductAndVariant(items);
     }
 
     //@Retry(name = "productService")
-    @CircuitBreaker(name = "productService", fallbackMethod = "productFallback")
+   /* @CircuitBreaker(name = "productService", fallbackMethod = "productFallback")
     public List<ProductResponse> fetchProducts(Set<Long> ids) {
         return productClient.getProducts(ids);
-    }
+    }*/
 
-    public List<ProductResponse> productFallback(Set<Long> ids, Throwable ex) {
+    public List<ProductResponseDTO> productFallback(List<ProductRequestItem> items, Throwable ex) {
         log.error("Product service is DOWN. Circuit breaker triggered.", ex);
 
-        return ids.stream()
-                .map(ProductResponse::empty)
-                .toList();
+        return null;
     }
 }

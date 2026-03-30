@@ -28,7 +28,7 @@ public class OrderKafkaPublisher {
             phase = TransactionPhase.AFTER_COMMIT
     )
     public void handle(OrderCreatedDomainEvent domainEvent) {
-        OrderProduct order =
+        /*OrderProduct order =
                 orderRepository.findById(domainEvent.orderId())
                         .orElseThrow();
 
@@ -51,6 +51,6 @@ public class OrderKafkaPublisher {
                 );
         String orderCreatedEventJson = objectMapper.writeValueAsString(orderCreatedEvent);
 
-        kafkaTemplate.send("order-created", orderCreatedEventJson);
+        kafkaTemplate.send("order-created", orderCreatedEventJson);*/
     }
 }

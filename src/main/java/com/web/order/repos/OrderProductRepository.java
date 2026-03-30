@@ -12,16 +12,16 @@ import java.util.List;
 @Repository
 public interface OrderProductRepository extends JpaRepository<OrderProduct, Long> {
 
-    List<OrderProduct> findByStatus(OrderStatus status);
+    //List<OrderProduct> findByStatus(OrderStatus status);
 
-    List<OrderProduct> findByUserId(Long userId);
+    //List<OrderProduct> findByUserId(Long userId);
 
-    @Query("""
+    /*@Query("""
             SELECT o 
             FROM OrderProduct o
             LEFT JOIN FETCH o.items
             WHERE o.status = :status
             """)
-    List<OrderProduct> findByStatusWithItems(@Param("status") OrderStatus status);
+    List<OrderProduct> findByStatusWithItems(@Param("status") OrderStatus status);*/
 
 }

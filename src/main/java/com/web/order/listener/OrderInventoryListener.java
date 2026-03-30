@@ -21,12 +21,12 @@ public class OrderInventoryListener {
     @KafkaListener(topics = "inventory-failed", groupId = "order-group")
     @Transactional
     public void handleInventoryFailed(String inventoryReservedEventJson) {
-        System.out.println("OrderInventoryListener handleInventoryFailed");
+       /* System.out.println("OrderInventoryListener handleInventoryFailed");
         OrderCreatedEvent inventoryStatusEvent = objectMapper.readValue(inventoryReservedEventJson, OrderCreatedEvent.class);
         OrderProduct order = orderProductRepository
                 .findById(inventoryStatusEvent.orderId())
                 .orElseThrow();
 
-        order.setStatus(OrderStatus.CANCELLED);
+        order.setStatus(OrderStatus.CANCELLED);*/
     }
 }
